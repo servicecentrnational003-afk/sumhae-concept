@@ -1,0 +1,1 @@
+{"name":"sumhae","private":true,"type":"module","scripts":{"build":"esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=app.js"},"devDependencies":{"esbuild":"^0.28.2"}}
