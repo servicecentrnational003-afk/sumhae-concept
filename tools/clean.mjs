@@ -1,0 +1,11 @@
+// Removes the lettering baked into the swimmer photo by letting the water around it flow in
+import sharp from 'sharp'; import fs from 'fs';
+const f = fs.existsSync('ref/up/swim.png') ? 'ref/up/swim.png' : 'ref/swim.png', { data: d, info: { width: W, height: H } } = await sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true }), Z = W / 1376;
+for (const [x0, y0, x1, y1] of [[50, 45, 490, 215], [55, 335, 730, 430]].map(b => b.map(v => Math.round(v * Z)))) { const w = x1 - x0, h = y1 - y0, N = w * h, g = new Float32Array(N * 3); for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) g[i * 3 + c] = d[((y0 + (i / w | 0)) * W + x0 + i % w) * 3 + c];
+  let m = Buffer.alloc(N); for (let i = 0; i < N; i++) m[i] = g[i * 3] > (y0 < 200 * Z ? 62 : 48) ? 255 : 0;
+  m = await sharp(m, { raw: { width: w, height: h, channels: 1 } }).blur(3.2 * Z).extractChannel(0).raw().toBuffer(); const hole = m.map(v => v > 14 ? 1 : 0);
+  // coarse to fine diffusion
+  const fill = (g, hole, w, h) => { const N = w * h; if (Math.min(w, h) > 6) { const W2 = w >> 1, H2 = h >> 1, G = new Float32Array(W2 * H2 * 3), O = new Uint8Array(W2 * H2); for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { let n = 0, s = [0, 0, 0]; for (const k of [0, 1, w, w + 1]) { const j = y * 2 * w + x * 2 + k; if (!hole[j]) { n++; for (let c = 0; c < 3; c++) s[c] += g[j * 3 + c] } } const q = y * W2 + x; O[q] = n ? 0 : 1; for (let c = 0; c < 3; c++) G[q * 3 + c] = n ? s[c] / n : 0 } fill(G, O, W2, H2); for (let i = 0; i < N; i++) if (hole[i]) { const q = Math.min(H2 - 1, (i / w | 0) >> 1) * W2 + Math.min(W2 - 1, (i % w) >> 1); for (let c = 0; c < 3; c++) g[i * 3 + c] = G[q * 3 + c] } }
+    for (let t = 0; t < 60; t++) for (let i = 0; i < N; i++) if (hole[i]) { const x = i % w, y = i / w | 0, ns = [x ? i - 1 : i, x < w - 1 ? i + 1 : i, y ? i - w : i, y < h - 1 ? i + w : i]; for (let c = 0; c < 3; c++) g[i * 3 + c] = (g[ns[0] * 3 + c] + g[ns[1] * 3 + c] + g[ns[2] * 3 + c] + g[ns[3] * 3 + c]) / 4 } };
+  fill(g, hole, w, h); for (let i = 0; i < N; i++) if (hole[i]) { const n = (Math.random() + Math.random() - 1) * 3; for (let c = 0; c < 3; c++) d[((y0 + (i / w | 0)) * W + x0 + i % w) * 3 + c] = Math.max(0, Math.min(255, g[i * 3 + c] + n)) } }
+await sharp(d, { raw: { width: W, height: H, channels: 3 } }).png().toFile('ref/swim-clean.png'); console.log(W, H);

@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, seg = (p, a, b) => cl((p - a) / (b - a)), ss = (p, a, b) => { p = seg(p, a, b); return p * p * (3 - 2 * p) };
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches, canvas = $('#sea');
 let gl; try { gl = sea(canvas) } catch (e) { console.error(e) } if (!gl) root.classList.add('flat');
-let W, H, tall, box = {}, dirty = 1; const ids = ['open', 'press', 'tank', 'up', 'kit', 'fin', 'hold'];
+let W, H, tall, headTop = .56, box = {}, dirty = 1; const ids = ['open', 'press', 'tank', 'up', 'kit', 'fin', 'hold'];
 
 // "Breath" shrinks the way air does: its width is 1 / (1 + depth / 10) of the width at the surface
 const word = $('#word'), wide = { at: [] };
@@ -11,7 +11,7 @@ function measure() { word.style.transform = ''; word.style.fontSize = '100px'; w
   const room = W - 2 * parseFloat(getComputedStyle($('#press .in')).paddingLeft), fs = room / wide.at.at(-1) * 100; wide.fs = fs; wide.room = room; word.style.fontSize = fs + 'px' }
 function squeeze(f) { const need = f * wide.at.at(-1); let i = wide.at.findIndex(v => v >= need); let w, s = 1; if (i <= 0) { w = 50; s = Math.min(1, need / wide.at[0]) } else w = 45 + 5 * (i + (need - wide.at[i - 1]) / (wide.at[i] - wide.at[i - 1])); word.style.fontVariationSettings = `"wdth" ${w.toFixed(1)}`; word.style.transform = s < 1 ? `scaleX(${s.toFixed(3)})` : '' }
 
-function size() { W = innerWidth; H = innerHeight; tall = W / H < .9; const d = Math.min(devicePixelRatio || 1, 1.5); gl && gl.size(Math.round(W * d), Math.round($('#view').offsetHeight * d)); for (const id of ids) { const e = $('#' + id), r = e.getBoundingClientRect(); box[id] = [r.top + scrollY, e.offsetHeight] } measure(); dirty = 1 }
+function size() { W = innerWidth; H = innerHeight; tall = W / H < .9; const d = Math.min(devicePixelRatio || 1, 1.5); gl && gl.size(Math.round(W * d), Math.round($('#view').offsetHeight * d)); for (const id of ids) { const e = $('#' + id), r = e.getBoundingClientRect(); box[id] = [r.top + scrollY, e.offsetHeight] } measure(); headTop = $('#open h1').offsetTop / H; dirty = 1 }
 
 const AR = 1680 / 1880, DEEP = [.3274, .7606], letters = $$('#open h1 i');
 const mark = (x, y, h) => [x - h * AR / 2, y - h / 2, h * AR, h];
@@ -19,7 +19,7 @@ let y = scrollY, vel = 0, hold = { fill: 0 }, last = performance.now(), depthWas
 function scene(t) {
   const at = id => (y - box[id][0]) / (box[id][1] - H), a = W / H; let id = 'open'; for (const k of ids) if (y >= box[k][0] - (k == 'fin' || k == 'hold' ? H : 0)) id = k; const p = at(id);
   if (id == 'open') { // the diver leaves the mark, then the camera goes through the wave
-    const z = ss(p, .13, 1), h0 = tall ? Math.min(.6, a * .98) : Math.min(.86, a * .5), h = h0 * Math.pow(34, z * z * (3 - 2 * z) * .55 + z * .45), m0 = tall ? mark(a / 2, .36, h0) : mark(a * .725, .52, h0);
+    const z = ss(p, .13, 1), h0 = tall ? Math.min(.6, a * .98, headTop - .1) : Math.min(.86, a * .5), h = h0 * Math.pow(34, z * z * (3 - 2 * z) * .55 + z * .45), m0 = tall ? mark(a / 2, .09 + (headTop - .1) / 2, h0) : mark(a * .725, .52, h0);
     const f = [m0[0] + DEEP[0] * m0[2], m0[1] + DEEP[1] * m0[3]], k = ss(z, 0, .62), X = mix(f[0], a / 2, k), Y = mix(f[1], .5, k);
     const q = seg(p, .02, .5); return { kind: 0, a: 'dive', ca: [mix(.5, tall ? .6 : .5, z), mix(.45, .5, z), mix(1.5, 1, z)], mk: [X - DEEP[0] * h * AR, Y - DEEP[1] * h, h * AR, h], open: z, dive: q * q * 2.1, kick: mix(.011, .034, seg(p, 0, .12)), ink: 1 - z, wet: 1 } }
   if (id == 'press') { const d = ss(p, .04, .8), e = seg(p, .86, 1); const s = { a: 'dive', ca: [mix(tall ? .6 : .5, .47, d), mix(.5, .66, d), mix(1, 1.42, d)], deep: d * .62, open: 1 + d * 3 }; return e > 0 ? { ...s, kind: 1, b: 'tank', cb: tank(0), lvl: e } : { ...s, kind: 3 } }
@@ -39,7 +39,7 @@ function dom(t) {
   p = at('press'); if (p > -.4 && p < 1.4) { const d = ss(p, .04, .8) * 20; squeeze(1 / (1 + d / 10)); const m = Math.round(d); if (m !== depthWas) { depthWas = m; $('#deep b').textContent = m; $('#deep > span:last-child').textContent = m < 1 ? 'A full breath' : Math.round(100 / (1 + m / 10)) + '% as wide' } $('#press .in').style.opacity = ss(p, -.12, .02) * (1 - ss(p, .84, .9)); $$('#press p').forEach((e, i) => e.classList.toggle('on', i == (d < 4 ? 0 : d < 15 ? 1 : 2))) }
   p = at('tank'); if (p > -.3 && p < 1.3) { const c = tank(p), z = gl ? gl.cam('tank', c) : [.42, .5, .3, .3], i = p > .9 ? -1 : cl(Math.round(cl((p - .06) / .8) * 3), 0, 3); if (!tall) arts.forEach((e, k) => { const v = (marksY[k] - z[1]) / (2 * z[3]) + .5; e.style.transform = `translateY(${v * H}px)`; e.style.opacity = ss(v, .13, .2) }); else arts.forEach(e => (e.style.transform = '', e.style.opacity = '')); if (i != act) { act = i; arts.forEach((e, k) => { e.classList.toggle('on', k == i); e.querySelector('a').tabIndex = k == i ? 0 : -1 }) } $('#tank .in').style.opacity = ss(p, 0, .05) * (1 - ss(p, .88, .93)) }
   p = at('up'); if (p > -.2 && p < 1.4) { $('#breathe').style.opacity = ss(p, .08, .16) * (1 - ss(p, .4, .52)); $('#shore').style.opacity = ss(p, .72, .84); $('#shore').style.visibility = p > .6 ? 'visible' : 'hidden' }
-  p = at('kit'); if (p > -.6 && p < 1.3) { const k = still ? ss(p, .2, .21) : ss(p, .1, .84); for (let [e, x, yy, r, s] of items) { if (tall && e.alt == 'Hooded wetsuit') x = 58, yy = 38; const q = Math.pow(k, s || 1), b = still || e.alt == 'Hooded wetsuit' ? 0 : Math.sin(t * .8 + x) * .35 * q; e.style.transform = `translate3d(${x * q}vw,${yy * q + b}vh,0) rotate(${r * q}deg)` } root.style.setProperty('--say', ss(p, .5, .72)) }
+  p = at('kit'); if (p > -.6 && p < 1.3) { const k = still ? ss(p, .2, .21) : ss(p, .1, .84); for (let [e, x, yy, r, s] of items) { if (tall && e.alt == 'Hooded wetsuit') x = 58, yy = H < 800 ? 45 : 38; const q = Math.pow(k, s || 1), b = still || e.alt == 'Hooded wetsuit' ? 0 : Math.sin(t * .8 + x) * .35 * q; e.style.transform = `translate3d(${x * q}vw,${yy * q + b}vh,0) rotate(${r * q}deg)` } root.style.setProperty('--say', ss(p, .5, .72)) }
 }
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const to = scrollY, was = y; y = still || Math.abs(to - y) > 2.5 * H ? to : y + (to - y) * (1 - Math.exp(-dt * 9)); if (Math.abs(to - y) < .3) y = to; vel = mix(vel, (y - was) / Math.max(dt, .004) / 60, .12); const f = hold.tick && hold.tick(dt);
   const t = still ? 2 : now / 1000, moved = y != was || dirty || f; if (moved || (y > box.kit[0] - H && y < box.fin[0])) dom(t); const s = scene(t); canvas.style.visibility = s ? 'visible' : 'hidden'; if (s && gl && (moved || !still) && gl.tex.mark && gl.tex[s.a] && !document.hidden) gl.draw(s, t % 600); dirty = 0 }
